@@ -1,0 +1,70 @@
+{
+  "users": [
+    {
+      "id": "3c64c186-5f08-48f0-90dc-430dbc30e23d",
+      "username": "admin",
+      "name": "系统管理员",
+      "email": "admin@fel-platform.com",
+      "passwordHash": "$2a$10$/xOZ3BH8xuKDPPqHklI6Ieple7jYoVUzoReW.ulJCILzg1eaN.8iK",
+      "role": "admin",
+      "active": true,
+      "createdAt": "2026-06-14T21:16:09.546Z",
+      "lastLogin": "2026-06-14T21:52:30.891Z"
+    },
+    {
+      "id": "7d7ffa2e-395d-4106-bfef-35db294595d8",
+      "username": "accelerator",
+      "name": "张加速器",
+      "email": "accelerator@fel-platform.com",
+      "passwordHash": "$2a$10$xo6NIEO4lYttocXr.ijpCOvfl6pglSJmxqtNJEhssyEWKZqWH.6A2",
+      "role": "accelerator_physicist",
+      "active": true,
+      "createdAt": "2026-06-14T21:16:09.645Z"
+    },
+    {
+      "id": "e0c6dea8-38a7-498d-8c35-c07986ebf808",
+      "username": "fel",
+      "name": "李激光",
+      "email": "fel@fel-platform.com",
+      "passwordHash": "$2a$10$C7qYteIwm5R0TS4MSMXzr.B843W0auA.NMQw1GLR0sFRDiudBBFHi",
+      "role": "fel_physicist",
+      "active": true,
+      "createdAt": "2026-06-14T21:16:09.743Z"
+    },
+    {
+      "id": "c12d8c10-7c94-47a5-b30d-162ee73cd7ca",
+      "username": "experiment",
+      "name": "王实验",
+      "email": "experiment@fel-platform.com",
+      "passwordHash": "$2a$10$8r2Uzf5imZBr9RyJTMtWmuZx80yJtYZhztIsUlzkpnx93BhkqJvd6",
+      "role": "experiment_lead",
+      "active": true,
+      "createdAt": "2026-06-14T21:16:09.842Z"
+    },
+    {
+      "id": "f5321a28-fc9e-4260-80f1-05229d7f4cc0",
+      "username": "chief",
+      "name": "赵首席",
+      "email": "chief@fel-platform.com",
+      "passwordHash": "$2a$10$2cBU6TAakMhjCTE3S/xK9.iglK.yNrgqYzPWswyzIFHQWzf/nm0SS",
+      "role": "chief_scientist",
+      "active": true,
+      "createdAt": "2026-06-14T21:16:09.940Z"
+    }
+  ],
+  "simulations": [],
+  "simulationResults": [],
+  "alerts": [],
+  "adjustmentLogs": [],
+  "approvals": [],
+  "recommendations": [],
+  "thresholdConfig": {
+    "maxGainOscillation": 10,
+    "maxEnergySpread": 2,
+    "maxPowerDeviation": 15,
+    "consecutiveSimulationsForDeviation": 3,
+    "autoAdjustEnabled": true
+  },
+  "dailyStatistics": [],
+  "suspendedConfigs": []
+}
