@@ -52,7 +52,13 @@ export class SimulationController {
 
       res.json({
         success: true,
-        data: result,
+        data: {
+          items: result.simulations,
+          total: result.total,
+          page: result.page,
+          pageSize: result.pageSize,
+          totalPages: Math.ceil(result.total / result.pageSize),
+        },
       });
     } catch (error) {
       res.status(500).json({
@@ -358,9 +364,19 @@ export class SimulationController {
       const { id } = req.params;
       const format = (req.query.format as string) || 'json';
 
+      const filters = {
+        minEnergy: req.query.minEnergy !== undefined ? parseFloat(req.query.minEnergy as string) : undefined,
+        maxEnergy: req.query.maxEnergy !== undefined ? parseFloat(req.query.maxEnergy as string) : undefined,
+        minPeriod: req.query.minPeriod !== undefined ? parseFloat(req.query.minPeriod as string) : undefined,
+        maxPeriod: req.query.maxPeriod !== undefined ? parseFloat(req.query.maxPeriod as string) : undefined,
+        minWavelength: req.query.minWavelength !== undefined ? parseFloat(req.query.minWavelength as string) : undefined,
+        maxWavelength: req.query.maxWavelength !== undefined ? parseFloat(req.query.maxWavelength as string) : undefined,
+      };
+
       const data = await simulationService.exportData(
         id,
-        format as 'csv' | 'json' | 'field' | 'particle'
+        format as 'csv' | 'json' | 'field' | 'particle',
+        filters
       );
 
       const fileName = `simulation_${id}_${format}.${format === 'json' ? 'json' : 'csv'}`;

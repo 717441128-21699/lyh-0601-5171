@@ -296,7 +296,7 @@ export default function SimulationList() {
             leftIcon={<Plus className="w-4 h-4" />}
             asChild={true}
           >
-            <Link to="/simulations/create">新建模拟任务</Link>
+            <Link to="/simulations/new">新建模拟任务</Link>
           </Button>
         </div>
 

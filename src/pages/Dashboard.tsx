@@ -56,7 +56,7 @@ export default function Dashboard() {
         getOverview(),
         getTrends(7),
         getSpectrumComparison(),
-        getSimulations({ pageSize: 5 }),
+        getSimulations({ page: 1, pageSize: 5 }),
         getAlerts(),
         getPendingApprovals(),
       ]);

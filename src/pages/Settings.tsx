@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   XCircle,
   Monitor,
+  Activity,
 } from 'lucide-react';
 import { ThresholdConfig } from '../../shared/index.js';
 import { useSimulationStore, useAuthStore } from '../store';
@@ -43,6 +44,7 @@ import {
   ModalHeader,
   ModalTitle,
 } from '../components/ui/Modal';
+import { Spinner } from '../components/ui/Spinner';
 
 const thresholdSchema = z.object({
   maxGainOscillation: z.number().min(0).max(100),
@@ -61,11 +63,6 @@ interface SystemInfo {
   websocketStatus: 'connected' | 'disconnected';
   onlineUsers: number;
 }
-
-const mockSuspendedConfigs = [
-  { key: 'undulator_01', name: '波荡器01', reason: '磁间隙异常', suspendedAt: '2024-01-15 10:30:00' },
-  { key: 'undulator_03', name: '波荡器03', reason: '温度传感器故障', suspendedAt: '2024-01-14 14:20:00' },
-];
 
 const mockSystemInfo: SystemInfo = {
   version: 'v1.0.0',
@@ -91,6 +88,7 @@ export default function Settings() {
   const [systemInfo, setSystemInfo] = useState<SystemInfo>(mockSystemInfo);
   const [resumeModalOpen, setResumeModalOpen] = useState(false);
   const [selectedConfig, setSelectedConfig] = useState<string | null>(null);
+  const [isResuming, setIsResuming] = useState(false);
 
   const {
     register,
@@ -138,11 +136,21 @@ export default function Settings() {
   };
 
   const handleResumeConfig = async () => {
-    if (selectedConfig) {
+    if (!selectedConfig) return;
+    setIsResuming(true);
+    try {
       await resumeConfig(selectedConfig);
       setResumeModalOpen(false);
       setSelectedConfig(null);
+      await getSuspendedConfigs();
+    } finally {
+      setIsResuming(false);
     }
+  };
+
+  const openResumeModal = (configKey: string) => {
+    setSelectedConfig(configKey);
+    setResumeModalOpen(true);
   };
 
   const formatDate = (dateStr: string) => {
@@ -310,45 +318,61 @@ export default function Settings() {
           <TabsContent value="suspended">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5 text-amber-500" />
-                  暂停配置
-                </CardTitle>
-                <CardDescription>
-                  查看和恢复当前暂停的波荡器配置
-                </CardDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <AlertTriangle className="w-5 h-5 text-amber-500" />
+                      暂停配置
+                    </CardTitle>
+                    <CardDescription>
+                      查看和恢复当前暂停的波荡器配置
+                    </CardDescription>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<RefreshCw className="w-4 h-4" />}
+                    onClick={getSuspendedConfigs}
+                    isLoading={isLoading}
+                  >
+                    刷新
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
-                {suspendedConfigs.length > 0 ? (
+                {isLoading && suspendedConfigs.length === 0 ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Spinner size="md" />
+                  </div>
+                ) : suspendedConfigs.length > 0 ? (
                   <div className="space-y-4">
-                    {mockSuspendedConfigs.map((config) => (
+                    {suspendedConfigs.map((configKey) => (
                       <div
-                        key={config.key}
-                        className="flex items-center justify-between p-4 bg-slate-700/30 rounded-lg border border-slate-700"
+                        key={configKey}
+                        className="flex items-center justify-between p-4 bg-slate-700/30 rounded-lg border border-slate-700 hover:border-amber-500/50 transition-colors"
                       >
                         <div className="flex items-start gap-4">
-                          <div className="w-10 h-10 bg-amber-500/20 rounded-lg flex items-center justify-center">
+                          <div className="w-10 h-10 bg-amber-500/20 rounded-lg flex items-center justify-center flex-shrink-0">
                             <AlertTriangle className="w-5 h-5 text-amber-500" />
                           </div>
                           <div>
-                            <h3 className="font-medium text-slate-100">{config.name}</h3>
-                            <p className="text-sm text-slate-400 mt-1">
-                              暂停原因：{config.reason}
-                            </p>
-                            <p className="text-xs text-slate-500 mt-1">
-                              暂停时间：{formatDate(config.suspendedAt)}
+                            <div className="flex items-center gap-2 mb-1">
+                              <h3 className="font-medium text-slate-100">配置键名</h3>
+                              <Badge variant="outline" className="font-mono text-xs">
+                                {configKey}
+                              </Badge>
+                            </div>
+                            <p className="text-sm text-slate-400">
+                              该配置当前处于暂停状态，不会被用于模拟计算
                             </p>
                           </div>
                         </div>
                         <Button
                           variant="primary"
                           size="sm"
-                          onClick={() => {
-                            setSelectedConfig(config.key);
-                            setResumeModalOpen(true);
-                          }}
+                          leftIcon={<Play className="w-4 h-4" />}
+                          onClick={() => openResumeModal(configKey)}
                         >
-                          <Play className="w-4 h-4" />
                           恢复配置
                         </Button>
                       </div>
@@ -357,7 +381,8 @@ export default function Settings() {
                 ) : (
                   <div className="text-center py-12 text-slate-500">
                     <CheckCircle2 className="w-12 h-12 mx-auto mb-3 text-green-500" />
-                    <p>当前没有暂停的配置</p>
+                    <p className="font-medium">当前没有暂停的配置</p>
+                    <p className="text-sm mt-1">所有波荡器配置均处于正常运行状态</p>
                   </div>
                 )}
               </CardContent>
@@ -470,16 +495,27 @@ export default function Settings() {
               确定要恢复此波荡器配置吗？恢复后系统将重新启用该配置进行模拟计算。
             </ModalDescription>
           </ModalHeader>
+          {selectedConfig && (
+            <div className="p-4 bg-slate-700/30 rounded-lg">
+              <p className="text-sm text-slate-400 mb-1">配置键名</p>
+              <p className="font-mono text-slate-200">{selectedConfig}</p>
+            </div>
+          )}
           <ModalFooter>
             <Button
               variant="outline"
               onClick={() => setResumeModalOpen(false)}
+              disabled={isResuming}
             >
               <XCircle className="w-4 h-4" />
               取消
             </Button>
-            <Button onClick={handleResumeConfig} isLoading={isLoading}>
-              <Play className="w-4 h-4" />
+            <Button
+              variant="primary"
+              onClick={handleResumeConfig}
+              isLoading={isResuming}
+              leftIcon={<Play className="w-4 h-4" />}
+            >
               确认恢复
             </Button>
           </ModalFooter>

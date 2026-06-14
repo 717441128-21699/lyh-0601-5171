@@ -95,7 +95,17 @@ export class FELEngine {
       throw new Error('Simulation not found');
     }
 
-    const configKey = this.getConfigKey(simulation.undulatorParams);
+    const validation = validateSimulationParams(
+      simulation.electronBeamParams,
+      simulation.undulatorParams,
+      simulation.advancedParams
+    );
+
+    if (!validation.valid) {
+      throw new Error(`参数校验失败: ${validation.errors.join(', ')}`);
+    }
+
+    const configKey = this.getConfigKey(simulation);
     if (db.data.suspendedConfigs.includes(configKey)) {
       throw new Error('该波荡器配置已被暂停，请联系首席科学家');
     }
@@ -112,8 +122,9 @@ export class FELEngine {
     this.activeSimulations.set(simulationId, timeout);
   }
 
-  private getConfigKey(undulatorParams: UndulatorParams): string {
-    return `${undulatorParams.periodLength}_${undulatorParams.peakField}_${undulatorParams.segments}`;
+  getConfigKey(simulation: Simulation): string {
+    const { undulatorParams } = simulation;
+    return `${undulatorParams.periodLength}_${undulatorParams.peakField}_${undulatorParams.polarization}`;
   }
 
   private async runSimulation(simulation: Simulation) {
@@ -363,22 +374,20 @@ export class FELEngine {
   private async checkPowerDeviation(simulation: Simulation) {
     await db.read();
 
-    const configKey = this.getConfigKey(simulation.undulatorParams);
+    const configKey = this.getConfigKey(simulation);
     const threshold = db.data.thresholdConfig;
+    const maxPowerDeviation = threshold.maxPowerDeviation ?? 15;
+    const consecutiveCount = threshold.consecutiveSimulationsForDeviation ?? 3;
 
     const completedSims = db.data.simulations
       .filter(
         (s) =>
-          s.status === 'completed' &&
+          (s.status === 'completed' || s.status === 'awaiting_beam_approval') &&
           s.id !== simulation.id &&
-          this.getConfigKey(s.undulatorParams) === configKey
+          this.getConfigKey(s) === configKey
       )
-      .sort((a, b) => new Date(b.completedAt!).getTime() - new Date(a.completedAt!).getTime())
-      .slice(0, threshold.consecutiveSimulationsForDeviation - 1);
-
-    if (completedSims.length < threshold.consecutiveSimulationsForDeviation - 1) {
-      return;
-    }
+      .sort((a, b) => new Date(b.completedAt || b.updatedAt).getTime() - new Date(a.completedAt || a.updatedAt).getTime())
+      .slice(0, consecutiveCount - 1);
 
     const allSims = [simulation, ...completedSims];
     const powers: number[] = [];
@@ -390,20 +399,35 @@ export class FELEngine {
       }
     }
 
-    if (powers.length < threshold.consecutiveSimulationsForDeviation) {
+    if (powers.length < consecutiveCount) {
       return;
     }
 
-    const avgPower = powers.reduce((a, b) => a + b, 0) / powers.length;
-    const maxDeviation = Math.max(...powers.map((p) => Math.abs(p - avgPower) / avgPower)) * 100;
+    const minPower = Math.min(...powers);
+    const maxPower = Math.max(...powers);
+    const deviation = ((maxPower - minPower) / minPower) * 100;
 
-    if (maxDeviation > threshold.maxPowerDeviation) {
+    if (deviation > maxPowerDeviation) {
       if (!db.data.suspendedConfigs.includes(configKey)) {
         db.data.suspendedConfigs.push(configKey);
+
+        await this.createAlert(
+          simulation.id,
+          'other',
+          'critical',
+          `波荡器配置饱和功率偏差过大: ${deviation.toFixed(2)}% > ${maxPowerDeviation}%，该配置已被暂停，请联系首席科学家`,
+          {
+            configKey,
+            deviation,
+            threshold: maxPowerDeviation,
+            powers,
+          }
+        );
+
         await db.write();
 
         logger.warn(
-          `Configuration ${configKey} suspended due to power deviation: ${maxDeviation.toFixed(2)}%`
+          `Configuration ${configKey} suspended due to power deviation: ${deviation.toFixed(2)}%`
         );
       }
     }

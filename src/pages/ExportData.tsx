@@ -51,6 +51,15 @@ const EXPORT_FORMAT_OPTIONS: { value: ExportFormat; label: string; icon: React.C
   { value: 'particle', label: '粒子数据', icon: Atom, description: '粒子追踪数据（体积大）' },
 ];
 
+interface ExportFilters {
+  minEnergy: string;
+  maxEnergy: string;
+  minPeriod: string;
+  maxPeriod: string;
+  minWavelength: string;
+  maxWavelength: string;
+}
+
 interface ExportHistoryItem {
   id: string;
   simulationId: string;
@@ -82,6 +91,15 @@ const mockExportHistory: ExportHistoryItem[] = [
   },
 ];
 
+const DEFAULT_FILTERS: ExportFilters = {
+  minEnergy: '',
+  maxEnergy: '',
+  minPeriod: '',
+  maxPeriod: '',
+  minWavelength: '',
+  maxWavelength: '',
+};
+
 export default function ExportData() {
   const {
     simulations,
@@ -92,20 +110,10 @@ export default function ExportData() {
 
   const [selectedSimulation, setSelectedSimulation] = useState<string>('');
   const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('csv');
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(true);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [exportHistory, setExportHistory] = useState<ExportHistoryItem[]>(mockExportHistory);
-
-  const [filters, setFilters] = useState({
-    energyMin: '',
-    energyMax: '',
-    energySpreadMin: '',
-    energySpreadMax: '',
-    undulatorPeriodMin: '',
-    undulatorPeriodMax: '',
-    wavelengthMin: '',
-    wavelengthMax: '',
-  });
+  const [filters, setFilters] = useState<ExportFilters>(DEFAULT_FILTERS);
 
   useEffect(() => {
     getSimulations({ pageSize: 100 });
@@ -129,10 +137,31 @@ export default function ExportData() {
     });
   };
 
+  const buildFilterParams = () => {
+    const params: {
+      minEnergy?: number;
+      maxEnergy?: number;
+      minPeriod?: number;
+      maxPeriod?: number;
+      minWavelength?: number;
+      maxWavelength?: number;
+    } = {};
+
+    if (filters.minEnergy) params.minEnergy = parseFloat(filters.minEnergy);
+    if (filters.maxEnergy) params.maxEnergy = parseFloat(filters.maxEnergy);
+    if (filters.minPeriod) params.minPeriod = parseFloat(filters.minPeriod);
+    if (filters.maxPeriod) params.maxPeriod = parseFloat(filters.maxPeriod);
+    if (filters.minWavelength) params.minWavelength = parseFloat(filters.minWavelength);
+    if (filters.maxWavelength) params.maxWavelength = parseFloat(filters.maxWavelength);
+
+    return Object.keys(params).length > 0 ? params : undefined;
+  };
+
   const handleExport = async () => {
     if (!selectedSimulation) return;
     try {
-      await exportData(selectedSimulation, selectedFormat);
+      const filterParams = buildFilterParams();
+      await exportData(selectedSimulation, selectedFormat, filterParams);
       const newExport: ExportHistoryItem = {
         id: `export-${Date.now()}`,
         simulationId: selectedSimulation,
@@ -149,24 +178,26 @@ export default function ExportData() {
     }
   };
 
-  const handleFilterChange = (key: string, value: string) => {
+  const handleFilterChange = (key: keyof ExportFilters, value: string) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
   };
 
   const resetFilters = () => {
-    setFilters({
-      energyMin: '',
-      energyMax: '',
-      energySpreadMin: '',
-      energySpreadMax: '',
-      undulatorPeriodMin: '',
-      undulatorPeriodMax: '',
-      wavelengthMin: '',
-      wavelengthMax: '',
-    });
+    setFilters(DEFAULT_FILTERS);
   };
 
   const hasFilters = Object.values(filters).some((v) => v !== '');
+
+  const activeFiltersList = () => {
+    const items: string[] = [];
+    if (filters.minEnergy) items.push(`能量 ≥ ${filters.minEnergy} MeV`);
+    if (filters.maxEnergy) items.push(`能量 ≤ ${filters.maxEnergy} MeV`);
+    if (filters.minPeriod) items.push(`周期 ≥ ${filters.minPeriod} mm`);
+    if (filters.maxPeriod) items.push(`周期 ≤ ${filters.maxPeriod} mm`);
+    if (filters.minWavelength) items.push(`波长 ≥ ${filters.minWavelength} nm`);
+    if (filters.maxWavelength) items.push(`波长 ≤ ${filters.maxWavelength} nm`);
+    return items;
+  };
 
   const getExportPreview = () => {
     if (!currentSimulation) return null;
@@ -186,6 +217,7 @@ export default function ExportData() {
 
   const previewData = getExportPreview();
   const selectedFormatOption = EXPORT_FORMAT_OPTIONS.find((f) => f.value === selectedFormat);
+  const activeFilterList = hasFilters ? activeFiltersList() : [];
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100">
@@ -325,70 +357,52 @@ export default function ExportData() {
                 <CardContent>
                   <div className="space-y-6">
                     <div>
-                      <p className="text-sm font-medium text-slate-300 mb-3">电子束参数范围</p>
+                      <p className="text-sm font-medium text-slate-300 mb-3">电子束参数范围 (MeV)</p>
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <label className="text-xs text-slate-500 mb-1 block">能量最小值 (GeV)</label>
+                          <label className="text-xs text-slate-500 mb-1 block">能量最小值</label>
                           <Input
                             type="number"
-                            value={filters.energyMin}
-                            onChange={(e) => handleFilterChange('energyMin', e.target.value)}
-                            placeholder="0.0"
+                            step="0.1"
+                            value={filters.minEnergy}
+                            onChange={(e) => handleFilterChange('minEnergy', e.target.value)}
+                            placeholder="最小能量 (MeV)"
                           />
                         </div>
                         <div>
-                          <label className="text-xs text-slate-500 mb-1 block">能量最大值 (GeV)</label>
+                          <label className="text-xs text-slate-500 mb-1 block">能量最大值</label>
                           <Input
                             type="number"
-                            value={filters.energyMax}
-                            onChange={(e) => handleFilterChange('energyMax', e.target.value)}
-                            placeholder="10.0"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs text-slate-500 mb-1 block">能散最小值</label>
-                          <Input
-                            type="number"
-                            step="0.0001"
-                            value={filters.energySpreadMin}
-                            onChange={(e) => handleFilterChange('energySpreadMin', e.target.value)}
-                            placeholder="0.0001"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-xs text-slate-500 mb-1 block">能散最大值</label>
-                          <Input
-                            type="number"
-                            step="0.0001"
-                            value={filters.energySpreadMax}
-                            onChange={(e) => handleFilterChange('energySpreadMax', e.target.value)}
-                            placeholder="0.01"
+                            step="0.1"
+                            value={filters.maxEnergy}
+                            onChange={(e) => handleFilterChange('maxEnergy', e.target.value)}
+                            placeholder="最大能量 (MeV)"
                           />
                         </div>
                       </div>
                     </div>
 
                     <div>
-                      <p className="text-sm font-medium text-slate-300 mb-3">波荡器周期范围</p>
+                      <p className="text-sm font-medium text-slate-300 mb-3">波荡器周期范围 (mm)</p>
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <label className="text-xs text-slate-500 mb-1 block">周期最小值 (cm)</label>
+                          <label className="text-xs text-slate-500 mb-1 block">周期最小值</label>
                           <Input
                             type="number"
                             step="0.1"
-                            value={filters.undulatorPeriodMin}
-                            onChange={(e) => handleFilterChange('undulatorPeriodMin', e.target.value)}
-                            placeholder="1.0"
+                            value={filters.minPeriod}
+                            onChange={(e) => handleFilterChange('minPeriod', e.target.value)}
+                            placeholder="最小周期 (mm)"
                           />
                         </div>
                         <div>
-                          <label className="text-xs text-slate-500 mb-1 block">周期最大值 (cm)</label>
+                          <label className="text-xs text-slate-500 mb-1 block">周期最大值</label>
                           <Input
                             type="number"
                             step="0.1"
-                            value={filters.undulatorPeriodMax}
-                            onChange={(e) => handleFilterChange('undulatorPeriodMax', e.target.value)}
-                            placeholder="10.0"
+                            value={filters.maxPeriod}
+                            onChange={(e) => handleFilterChange('maxPeriod', e.target.value)}
+                            placeholder="最大周期 (mm)"
                           />
                         </div>
                       </div>
@@ -402,9 +416,9 @@ export default function ExportData() {
                           <Input
                             type="number"
                             step="0.01"
-                            value={filters.wavelengthMin}
-                            onChange={(e) => handleFilterChange('wavelengthMin', e.target.value)}
-                            placeholder="0.1"
+                            value={filters.minWavelength}
+                            onChange={(e) => handleFilterChange('minWavelength', e.target.value)}
+                            placeholder="最小波长 (nm)"
                           />
                         </div>
                         <div>
@@ -412,9 +426,9 @@ export default function ExportData() {
                           <Input
                             type="number"
                             step="0.01"
-                            value={filters.wavelengthMax}
-                            onChange={(e) => handleFilterChange('wavelengthMax', e.target.value)}
-                            placeholder="1000"
+                            value={filters.maxWavelength}
+                            onChange={(e) => handleFilterChange('maxWavelength', e.target.value)}
+                            placeholder="最大波长 (nm)"
                           />
                         </div>
                       </div>
@@ -453,6 +467,19 @@ export default function ExportData() {
                         <span className="text-sm text-slate-200">{item.value}</span>
                       </div>
                     ))}
+
+                    {activeFilterList.length > 0 && (
+                      <div className="pt-3 mt-3 border-t border-slate-700">
+                        <p className="text-sm text-sky-400 mb-2 font-medium">已应用筛选条件</p>
+                        <div className="space-y-1">
+                          {activeFilterList.map((filter, index) => (
+                            <p key={index} className="text-xs text-slate-300">
+                              • {filter}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="text-center py-8 text-slate-500">
@@ -561,22 +588,15 @@ export default function ExportData() {
                 </div>
               )}
 
-              {hasFilters && (
+              {activeFilterList.length > 0 && (
                 <div className="p-4 bg-sky-500/10 border border-sky-500/30 rounded-lg">
-                  <p className="text-sm text-sky-400 mb-2">已应用筛选条件</p>
+                  <p className="text-sm text-sky-400 mb-2 font-medium">已应用筛选条件</p>
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    {filters.energyMin && (
-                      <div className="text-slate-300">能量 ≥ {filters.energyMin} GeV</div>
-                    )}
-                    {filters.energyMax && (
-                      <div className="text-slate-300">能量 ≤ {filters.energyMax} GeV</div>
-                    )}
-                    {filters.undulatorPeriodMin && (
-                      <div className="text-slate-300">周期 ≥ {filters.undulatorPeriodMin} cm</div>
-                    )}
-                    {filters.undulatorPeriodMax && (
-                      <div className="text-slate-300">周期 ≤ {filters.undulatorPeriodMax} cm</div>
-                    )}
+                    {activeFilterList.map((filter, index) => (
+                      <div key={index} className="text-slate-300">
+                        {filter}
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

@@ -65,7 +65,14 @@ interface SimulationState {
   reviewAlert: (id: string, status: 'reviewed' | 'resolved', comment?: string) => Promise<void>;
   getRecommendations: (simulationId?: string) => Promise<void>;
   applyRecommendation: (id: string) => Promise<void>;
-  exportData: (id: string, format: 'csv' | 'json' | 'field' | 'particle') => Promise<void>;
+  exportData: (id: string, format: 'csv' | 'json' | 'field' | 'particle', filters?: {
+    minEnergy?: number;
+    maxEnergy?: number;
+    minPeriod?: number;
+    maxPeriod?: number;
+    minWavelength?: number;
+    maxWavelength?: number;
+  }) => Promise<void>;
   downloadReport: (id: string) => Promise<void>;
   getOverview: () => Promise<void>;
   getTrends: (days?: number) => Promise<void>;
@@ -337,17 +344,17 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     }
   },
 
-  exportData: async (id: string, format: 'csv' | 'json' | 'field' | 'particle') => {
+  exportData: async (id: string, format: 'csv' | 'json' | 'field' | 'particle', filters?) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await simulationAPI.exportData(id, format);
+      const response = await simulationAPI.exportData(id, format, filters);
       const blob = new Blob([response.data], {
         type: format === 'json' ? 'application/json' : 'text/csv',
       });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
       a.download = `simulation_${id}_${format}.${format === 'json' ? 'json' : 'csv'}`;
+      a.href = url;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

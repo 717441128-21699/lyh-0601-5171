@@ -144,8 +144,15 @@ export const simulationAPI = {
   applyRecommendation: (id: string) =>
     api.post<ApiResponse<Recommendation>>(`/simulations/recommendations/${id}/apply`),
 
-  exportData: (id: string, format: 'csv' | 'json' | 'field' | 'particle') =>
-    api.get(`/simulations/${id}/export`, { params: { format }, responseType: 'blob' }),
+  exportData: (id: string, format: 'csv' | 'json' | 'field' | 'particle', filters?: {
+    minEnergy?: number;
+    maxEnergy?: number;
+    minPeriod?: number;
+    maxPeriod?: number;
+    minWavelength?: number;
+    maxWavelength?: number;
+  }) =>
+    api.get(`/simulations/${id}/export`, { params: { format, ...filters }, responseType: 'blob' }),
 
   downloadReport: (id: string) =>
     api.get(`/simulations/${id}/report`, { responseType: 'blob' }),

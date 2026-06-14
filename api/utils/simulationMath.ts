@@ -200,28 +200,52 @@ export const validateSimulationParams = (
   const errors: string[] = [];
 
   if (electronBeam.energy < 50 || electronBeam.energy > 10000) {
-    errors.push('电子束能量应在50-10000 MeV范围内');
+    errors.push('电子束能量应在50-10000 MeV范围内，当前值：' + electronBeam.energy + ' MeV');
   }
-  if (electronBeam.energySpread < 0.01 || electronBeam.energySpread > 10) {
-    errors.push('能量散度应在0.01-10%范围内');
+  if (electronBeam.energySpread < 0.0001 || electronBeam.energySpread > 10) {
+    errors.push('能量散度应在0.0001-10%范围内，当前值：' + electronBeam.energySpread + '%');
   }
-  if (electronBeam.emittanceX < 0.01 || electronBeam.emittanceX > 100) {
-    errors.push('水平发射度应在0.01-100 mm·mrad范围内');
+  if (electronBeam.emittanceX < 1e-7 || electronBeam.emittanceX > 100) {
+    errors.push('水平发射度应在1e-7-100 mm·mrad范围内，当前值：' + electronBeam.emittanceX + ' mm·mrad');
   }
-  if (electronBeam.bunchLength < 1 || electronBeam.bunchLength > 10000) {
-    errors.push('束团长度应在1-10000 μm范围内');
+  if (electronBeam.emittanceY < 1e-7 || electronBeam.emittanceY > 100) {
+    errors.push('垂直发射度应在1e-7-100 mm·mrad范围内，当前值：' + electronBeam.emittanceY + ' mm·mrad');
   }
-  if (undulator.periodLength < 5 || undulator.periodLength > 500) {
-    errors.push('波荡器周期长度应在5-500 mm范围内');
+  if (electronBeam.bunchLength < 1e-7 || electronBeam.bunchLength > 10000) {
+    errors.push('束团长度应在1e-7-10000 μm范围内，当前值：' + electronBeam.bunchLength + ' μm');
   }
-  if (undulator.peakField < 0.1 || undulator.peakField > 10) {
-    errors.push('峰值磁场强度应在0.1-10 T范围内');
+  if (electronBeam.peakCurrent < 1 || electronBeam.peakCurrent > 100000) {
+    errors.push('峰值电流应在1-100000 A范围内，当前值：' + electronBeam.peakCurrent + ' A');
+  }
+  if (undulator.periodLength < 0.001 || undulator.periodLength > 500) {
+    errors.push('波荡器周期长度应在0.001-500 mm范围内，当前值：' + undulator.periodLength + ' mm');
+  }
+  if (undulator.peakField < 0.01 || undulator.peakField > 15) {
+    errors.push('峰值磁场强度应在0.01-15 T范围内，当前值：' + undulator.peakField + ' T');
   }
   if (undulator.segments < 1 || undulator.segments > 100) {
-    errors.push('波荡器分段数应在1-100范围内');
+    errors.push('波荡器分段数应在1-100范围内，当前值：' + undulator.segments);
   }
-  if (advanced.particleCount < 100 || advanced.particleCount > 100000) {
-    errors.push('宏粒子数应在100-100000范围内');
+  if (undulator.segmentLength < 0.1 || undulator.segmentLength > 20) {
+    errors.push('单段长度应在0.1-20 m范围内，当前值：' + undulator.segmentLength + ' m');
+  }
+  if (advanced.timeSteps < 10 || advanced.timeSteps > 100000) {
+    errors.push('时间步数应在10-100000范围内，当前值：' + advanced.timeSteps);
+  }
+  if (advanced.particleCount < 100 || advanced.particleCount > 1000000) {
+    errors.push('宏粒子数应在100-1000000范围内，当前值：' + advanced.particleCount);
+  }
+  if (advanced.gridSizeX < 2 || advanced.gridSizeX > 512) {
+    errors.push('网格大小X应在2-512范围内，当前值：' + advanced.gridSizeX);
+  }
+  if (advanced.gridSizeY < 2 || advanced.gridSizeY > 512) {
+    errors.push('网格大小Y应在2-512范围内，当前值：' + advanced.gridSizeY);
+  }
+  if (advanced.gridSizeZ < 2 || advanced.gridSizeZ > 2048) {
+    errors.push('网格大小Z应在2-2048范围内，当前值：' + advanced.gridSizeZ);
+  }
+  if (advanced.radiationWavelength <= 0 || advanced.radiationWavelength > 10000) {
+    errors.push('辐射波长应在0-10000 nm范围内，当前值：' + advanced.radiationWavelength + ' nm');
   }
 
   return {

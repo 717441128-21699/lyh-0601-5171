@@ -3,6 +3,7 @@ import { db } from '../db/config.js';
 import logger from '../utils/logger.js';
 import felEngine from '../engines/felEngine.js';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { validateSimulationParams } from '../utils/simulationMath.js';
 import type {
   Simulation,
   SimulationResult,
@@ -12,6 +13,15 @@ import type {
   PhaseSpacePoint,
   RadiationFieldPoint,
 } from '../../shared/index.js';
+
+export interface ExportFilters {
+  minEnergy?: number;
+  maxEnergy?: number;
+  minPeriod?: number;
+  maxPeriod?: number;
+  minWavelength?: number;
+  maxWavelength?: number;
+}
 
 export interface SimulationListQuery {
   page?: number;
@@ -34,6 +44,16 @@ export class SimulationService {
     request: CreateSimulationRequest,
     userId: string
   ): Promise<Simulation> {
+    const validation = validateSimulationParams(
+      request.electronBeamParams,
+      request.undulatorParams,
+      request.advancedParams
+    );
+
+    if (!validation.valid) {
+      throw new Error(validation.errors.join('; '));
+    }
+
     await db.read();
 
     const simulation: Simulation = {
@@ -188,10 +208,40 @@ export class SimulationService {
     felEngine.unregisterStreamCallback(simulationId);
   }
 
-  async exportData(simulationId: string, format: 'csv' | 'json' | 'field' | 'particle') {
+  async exportData(
+    simulationId: string,
+    format: 'csv' | 'json' | 'field' | 'particle',
+    filters?: ExportFilters
+  ) {
+    const simulation = await this.getSimulationById(simulationId);
     const result = await this.getSimulationResult(simulationId);
-    if (!result) {
+    if (!result || !simulation) {
       throw new Error('Simulation result not found');
+    }
+
+    if (filters) {
+      const { minEnergy, maxEnergy, minPeriod, maxPeriod, minWavelength, maxWavelength } = filters;
+
+      if (minEnergy !== undefined && simulation.electronBeamParams.energy < minEnergy) {
+        throw new Error(`电子束能量 ${simulation.electronBeamParams.energy} MeV 低于最小值 ${minEnergy} MeV`);
+      }
+      if (maxEnergy !== undefined && simulation.electronBeamParams.energy > maxEnergy) {
+        throw new Error(`电子束能量 ${simulation.electronBeamParams.energy} MeV 高于最大值 ${maxEnergy} MeV`);
+      }
+      if (minPeriod !== undefined && simulation.undulatorParams.periodLength < minPeriod) {
+        throw new Error(`波荡器周期 ${simulation.undulatorParams.periodLength} mm 低于最小值 ${minPeriod} mm`);
+      }
+      if (maxPeriod !== undefined && simulation.undulatorParams.periodLength > maxPeriod) {
+        throw new Error(`波荡器周期 ${simulation.undulatorParams.periodLength} mm 高于最大值 ${maxPeriod} mm`);
+      }
+
+      if (minWavelength !== undefined || maxWavelength !== undefined) {
+        result.spectrumData = result.spectrumData.filter((p) => {
+          if (minWavelength !== undefined && p.x < minWavelength) return false;
+          if (maxWavelength !== undefined && p.x > maxWavelength) return false;
+          return true;
+        });
+      }
     }
 
     switch (format) {
